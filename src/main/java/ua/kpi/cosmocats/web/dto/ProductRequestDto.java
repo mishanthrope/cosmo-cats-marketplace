@@ -38,4 +38,9 @@ public record ProductRequestDto(
         @NotNull(message = "must not be null")
         @Positive(message = "must be greater than 0")
         Long categoryId) {
+
+    /** Trims the name before bean validation runs, so the length rules apply to the stored value. */
+    public ProductRequestDto {
+        name = name == null ? null : name.strip();
+    }
 }

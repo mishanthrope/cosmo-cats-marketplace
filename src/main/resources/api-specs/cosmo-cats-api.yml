@@ -4,6 +4,9 @@ info:
   description: |
     Backend API of the Cosmo Cats intergalactic marketplace.
     Lab 1 covers CRUD operations on products. Errors follow RFC 9457 (Problem Details for HTTP APIs).
+    Every problem type lives under `https://cosmo-cats.market/errors/`. Besides the ones listed per
+    operation, any endpoint may answer `405` (`method-not-allowed`), `415` (`unsupported-media-type`)
+    and, for an unknown path, `404` (`not-found`).
   version: 1.0.0
 servers:
   - url: http://localhost:8080
@@ -102,12 +105,14 @@ paths:
       tags: [Products]
       operationId: deleteProduct
       summary: Delete a product
-      description: Idempotent. Deleting a product that does not exist also returns 204.
+      description: Deletes an existing product.
       responses:
         '204':
-          description: Product deleted (or did not exist)
+          description: Product deleted
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   parameters:
@@ -179,7 +184,9 @@ components:
         categoryId:
           type: integer
           format: int64
-          description: Id of the product's category.
+          description: |
+            Id of an existing category. An unknown id is rejected with 400 and the detail
+            "Category with id X does not exist."
           minimum: 1
           example: 1
 
@@ -263,12 +270,33 @@ components:
           format: uri-reference
           description: Request path where the problem occurred
           example: /api/products
+        errors:
+          type: array
+          description: |
+            Extension member (RFC 9457, section 3.2). Present when request body fields or
+            parameters fail validation: one entry per failed rule.
+          items:
+            $ref: '#/components/schemas/ValidationError'
+
+    ValidationError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: Name of the body field or request parameter
+          example: price
+        message:
+          type: string
+          description: The rule that was broken
+          example: must be greater than 0
 
   responses:
     BadRequest:
       description: |
         Invalid request. Problem types:
-        `https://cosmo-cats.market/errors/validation` (a field or parameter breaks a rule) and
+        `https://cosmo-cats.market/errors/validation` (a field or parameter breaks a rule, or
+        `categoryId` does not reference an existing category) and
         `https://cosmo-cats.market/errors/malformed-request` (body missing or not valid JSON).
       content:
         application/problem+json:
@@ -280,6 +308,9 @@ components:
             status: 400
             detail: Field 'price' must be greater than 0.
             instance: /api/products
+            errors:
+              - field: price
+                message: must be greater than 0
     NotFound:
       description: Product not found (`https://cosmo-cats.market/errors/not-found`).
       content:

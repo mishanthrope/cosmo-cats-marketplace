@@ -26,7 +26,7 @@ public class ProductMapper {
     public Product toProduct(ProductRequestDto dto) {
         return new Product(
                 null,
-                dto.name().strip(),
+                dto.name(),
                 dto.description(),
                 dto.price(),
                 dto.stockQuantity(),
