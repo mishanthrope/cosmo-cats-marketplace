@@ -3,6 +3,7 @@ package ua.kpi.cosmocats.web;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +30,13 @@ import ua.kpi.cosmocats.web.mapper.ProductMapper;
 @RequestMapping("/api/products")
 public class ProductController {
 
+    private static final int MIN_PAGE = 0;
+    private static final int MIN_SIZE = 1;
+    private static final int MAX_SIZE = 100;
+    private static final String PAGE_MESSAGE = "must be greater than or equal to " + MIN_PAGE;
+    private static final String SIZE_MESSAGE = "must be between " + MIN_SIZE + " and " + MAX_SIZE;
+    private static final String ID_MESSAGE = "must be greater than 0";
+
     private final ProductService productService;
     private final ProductMapper productMapper;
 
@@ -39,14 +47,14 @@ public class ProductController {
 
     @GetMapping
     public ProductPageDto getProducts(
-            @RequestParam(defaultValue = "0") @Min(value = 0, message = "must be greater than or equal to 0") int page,
-            @RequestParam(defaultValue = "10") @Min(value = 1, message = "must be between 1 and 100")
-            @Max(value = 100, message = "must be between 1 and 100") int size) {
+            @RequestParam(defaultValue = "0") @Min(value = MIN_PAGE, message = PAGE_MESSAGE) int page,
+            @RequestParam(defaultValue = "10") @Min(value = MIN_SIZE, message = SIZE_MESSAGE)
+            @Max(value = MAX_SIZE, message = SIZE_MESSAGE) int size) {
         return productMapper.toProductPageDto(productService.getProducts(page, size));
     }
 
     @GetMapping("/{id}")
-    public ProductDto getProductById(@PathVariable Long id) {
+    public ProductDto getProductById(@PathVariable @Positive(message = ID_MESSAGE) Long id) {
         return productMapper.toProductDto(productService.getProductById(id));
     }
 
@@ -61,12 +69,13 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ProductDto updateProduct(@PathVariable Long id, @RequestBody @Valid ProductRequestDto request) {
+    public ProductDto updateProduct(@PathVariable @Positive(message = ID_MESSAGE) Long id,
+                                    @RequestBody @Valid ProductRequestDto request) {
         return productMapper.toProductDto(productService.updateProduct(id, productMapper.toProduct(request)));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteProduct(@PathVariable @Positive(message = ID_MESSAGE) Long id) {
         productService.deleteProduct(id);
         return ResponseEntity.noContent().build();
     }
