@@ -13,6 +13,22 @@ spring:
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Defaults match the Keycloak realm in docker-compose.yml. The JWK set is fetched on the
+          # first request that carries a token, so the app also starts when Keycloak is down.
+          issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:8180/realms/cosmo-cats}
+          jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:8180/realms/cosmo-cats/protocol/openid-connect/certs}
+          # Only tokens issued for this API are accepted (Keycloak adds it with an audience mapper).
+          audiences: ${OAUTH2_AUDIENCE:cosmo-cats-api}
+
+cosmo-cats:
+  security:
+    # Key for machine clients (X-API-KEY header). The default is for local runs only:
+    # set API_KEY to a long random value everywhere else.
+    api-key: ${API_KEY:local-dev-cosmo-cats-api-key}
 
 server:
   port: 8080

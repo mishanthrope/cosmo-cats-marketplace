@@ -34,10 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
+import ua.kpi.cosmocats.config.SecurityConfiguration;
 import ua.kpi.cosmocats.domain.Product;
 import ua.kpi.cosmocats.domain.exception.DuplicateProductNameException;
 import ua.kpi.cosmocats.domain.exception.InvalidDomainObjectException;
@@ -50,9 +52,12 @@ import ua.kpi.cosmocats.web.mapper.ProductMapper;
 /**
  * Thin integration test of the web layer: real MVC config, validation, mapper and exception handler;
  * the service is mocked. Named *IT so the course's integrationTest task picks it up.
+ * Runs with the real security chain and a mock user (@WithMockUser): these tests are about the API
+ * contract, not about authentication, which ProductSecurityIT covers.
  */
 @WebMvcTest(ProductController.class)
-@Import(ProductMapper.class)
+@Import({ProductMapper.class, SecurityConfiguration.class})
+@WithMockUser
 class ProductControllerIT {
 
     private static final String PRODUCTS = "/api/products";

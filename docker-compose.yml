@@ -16,5 +16,26 @@ services:
       timeout: 5s
       retries: 10
 
+  # OAuth 2.0 authorization server for local runs. Imports the realm `cosmo-cats` from
+  # keycloak/cosmo-cats-realm.json on startup (dev mode, in-memory: nothing is kept on restart).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: cosmo-cats-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/cosmo-cats-realm.json:/opt/keycloak/data/import/cosmo-cats-realm.json:ro
+    healthcheck:
+      # The image has no curl: ask the management port for readiness with bash only.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   cosmo-cats-data:
