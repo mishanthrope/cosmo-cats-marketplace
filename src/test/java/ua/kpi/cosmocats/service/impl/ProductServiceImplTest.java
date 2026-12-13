@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Transactional;
 import ua.kpi.cosmocats.domain.Product;
 import ua.kpi.cosmocats.domain.repository.CategoryRepository;
 import ua.kpi.cosmocats.domain.repository.ProductRepository;
@@ -42,12 +43,30 @@ class ProductServiceImplTest {
         return new Product(id, "Nebula Catnip", "Space catnip", new BigDecimal("7.50"), 10, categoryId);
     }
 
+    // ---- transactions ----
+
+    @Test
+    void readsRunInReadOnlyTransactionsAndWritesInReadWriteOnes() throws NoSuchMethodException {
+        assertThat(ProductServiceImpl.class.getAnnotation(Transactional.class).readOnly())
+                .as("class default, used by getProducts and getProductById").isTrue();
+        assertThat(ProductServiceImpl.class.getMethod("getProducts", int.class, int.class)
+                .getAnnotation(Transactional.class)).isNull();
+        assertThat(ProductServiceImpl.class.getMethod("getProductById", Long.class)
+                .getAnnotation(Transactional.class)).isNull();
+        for (var write : List.of(
+                ProductServiceImpl.class.getMethod("createProduct", Product.class),
+                ProductServiceImpl.class.getMethod("updateProduct", Long.class, Product.class),
+                ProductServiceImpl.class.getMethod("deleteProduct", Long.class))) {
+            assertThat(write.getAnnotation(Transactional.class).readOnly()).as(write.getName()).isFalse();
+        }
+    }
+
     // ---- getProducts ----
 
     @Test
-    void getProducts_returnsRequestedPageSortedById() {
-        when(productRepository.findAll()).thenReturn(List.of(
-                product(5L, 1L), product(2L, 1L), product(4L, 1L), product(1L, 1L), product(3L, 1L)));
+    void getProducts_returnsPageFromRepositoryWithTotalCount() {
+        when(productRepository.findPage(1, 2)).thenReturn(List.of(product(3L, 1L), product(4L, 1L)));
+        when(productRepository.count()).thenReturn(5L);
 
         PageResult<Product> result = productService.getProducts(1, 2);
 
@@ -58,18 +77,9 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void getProducts_returnsPartialLastPage() {
-        when(productRepository.findAll()).thenReturn(List.of(product(1L, 1L), product(2L, 1L), product(3L, 1L)));
-
-        PageResult<Product> result = productService.getProducts(1, 2);
-
-        assertThat(result.content()).extracting(Product::id).containsExactly(3L);
-        assertThat(result.totalElements()).isEqualTo(3);
-    }
-
-    @Test
     void getProducts_returnsEmptyContentWhenPageIsBeyondTheEnd() {
-        when(productRepository.findAll()).thenReturn(List.of(product(1L, 1L), product(2L, 1L)));
+        when(productRepository.findPage(3, 10)).thenReturn(List.of());
+        when(productRepository.count()).thenReturn(2L);
 
         PageResult<Product> result = productService.getProducts(3, 10);
 
@@ -81,7 +91,8 @@ class ProductServiceImplTest {
 
     @Test
     void getProducts_returnsEmptyPageWhenRepositoryIsEmpty() {
-        when(productRepository.findAll()).thenReturn(List.of());
+        when(productRepository.findPage(0, 10)).thenReturn(List.of());
+        when(productRepository.count()).thenReturn(0L);
 
         PageResult<Product> result = productService.getProducts(0, 10);
 

@@ -10,6 +10,7 @@ public enum ProblemType {
     VALIDATION("validation", "Validation failed"),
     MALFORMED_REQUEST("malformed-request", "Malformed request"),
     NOT_FOUND("not-found", "Resource not found"),
+    CONFLICT("conflict", "Resource conflict"),
     METHOD_NOT_ALLOWED("method-not-allowed", "Method not allowed"),
     UNSUPPORTED_MEDIA_TYPE("unsupported-media-type", "Unsupported media type"),
     INTERNAL("internal", "Internal server error");

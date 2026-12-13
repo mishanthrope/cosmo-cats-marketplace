@@ -31,6 +31,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import ua.kpi.cosmocats.domain.exception.DuplicateProductNameException;
 import ua.kpi.cosmocats.domain.exception.InvalidDomainObjectException;
 import ua.kpi.cosmocats.service.exception.ProductNotFoundException;
 import ua.kpi.cosmocats.service.exception.UnknownCategoryException;
@@ -119,6 +120,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ProductNotFoundException.class)
     public ResponseEntity<Object> handleProductNotFound(ProductNotFoundException ex, WebRequest request) {
         return problem(ex, ProblemType.NOT_FOUND, HttpStatus.NOT_FOUND, ex.getMessage(), new HttpHeaders(), request);
+    }
+
+    /** A unique constraint in the database was violated, e.g. a second product with the same name in a category. */
+    @ExceptionHandler(DuplicateProductNameException.class)
+    public ResponseEntity<Object> handleConflict(DuplicateProductNameException ex, WebRequest request) {
+        return problem(ex, ProblemType.CONFLICT, HttpStatus.CONFLICT, ex.getMessage(), new HttpHeaders(), request);
     }
 
     @ExceptionHandler({UnknownCategoryException.class, InvalidDomainObjectException.class})

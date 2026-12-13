@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - include:
+      file: changes/001-create-categories.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002-create-product-id-sequence.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/003-create-products.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/004-seed-categories-and-products.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/005-unique-product-name-per-category.yaml
+      relativeToChangelogFile: true

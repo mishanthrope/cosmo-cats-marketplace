@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cosmo-cats-postgres
+    environment:
+      POSTGRES_DB: cosmocats
+      POSTGRES_USER: cosmocats
+      POSTGRES_PASSWORD: cosmocats
+    ports:
+      - "5432:5432"
+    volumes:
+      - cosmo-cats-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cosmocats -d cosmocats"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  cosmo-cats-data:

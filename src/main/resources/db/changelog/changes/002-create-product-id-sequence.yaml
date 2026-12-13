@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-product-id-sequence
+      author: mishanthrope
+      comment: Product ids. incrementBy must equal allocationSize of @SequenceGenerator in ProductEntity.
+      changes:
+        - createSequence:
+            sequenceName: product_id_seq
+            dataType: BIGINT
+            startValue: 1
+            incrementBy: 1

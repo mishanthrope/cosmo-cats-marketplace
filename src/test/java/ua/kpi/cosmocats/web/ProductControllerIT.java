@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import ua.kpi.cosmocats.domain.Product;
+import ua.kpi.cosmocats.domain.exception.DuplicateProductNameException;
 import ua.kpi.cosmocats.domain.exception.InvalidDomainObjectException;
 import ua.kpi.cosmocats.service.PageResult;
 import ua.kpi.cosmocats.service.ProductService;
@@ -402,6 +403,16 @@ class ProductControllerIT {
     }
 
     @Test
+    void createProduct_returns409WhenNameIsTakenInCategory() throws Exception {
+        when(productService.createProduct(any(Product.class))).thenThrow(new DuplicateProductNameException(2L, null));
+
+        postJson(validBody())
+                .andExpect(problem(409, "conflict", "Resource conflict", PRODUCTS))
+                .andExpect(jsonPath("$.detail").value("A product with this name already exists in category 2."))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
+    @Test
     void createProduct_returns400ForMalformedJson() throws Exception {
         mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"name\": "))
                 .andExpect(problem(400, "malformed-request", "Malformed request", PRODUCTS))
@@ -481,6 +492,16 @@ class ProductControllerIT {
         putJson(PRODUCTS + "/3", validBody())
                 .andExpect(validationProblem(PRODUCTS + "/3"))
                 .andExpect(jsonPath("$.detail").value("Category with id 2 does not exist."));
+    }
+
+    @Test
+    void updateProduct_returns409WhenNameIsTakenInCategory() throws Exception {
+        when(productService.updateProduct(eq(3L), any(Product.class)))
+                .thenThrow(new DuplicateProductNameException(2L, null));
+
+        putJson(PRODUCTS + "/3", validBody())
+                .andExpect(problem(409, "conflict", "Resource conflict", PRODUCTS + "/3"))
+                .andExpect(jsonPath("$.detail").value("A product with this name already exists in category 2."));
     }
 
     // ---------- DELETE /api/products/{id} ----------

@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-unique-product-name-per-category
+      author: mishanthrope
+      comment: |
+        A category may not list two products with the same name. The application maps a violation of
+        uq_products_category_id_name to 409 Conflict, so keep the constraint name in sync with
+        ProductRepositoryAdapter. The unique index leads with category_id, so it cannot serve lookups
+        by name alone; idx_products_name covers those.
+      changes:
+        - addUniqueConstraint:
+            tableName: products
+            constraintName: uq_products_category_id_name
+            columnNames: category_id, name
+        - createIndex:
+            tableName: products
+            indexName: idx_products_name
+            columns:
+              - column:
+                  name: name
