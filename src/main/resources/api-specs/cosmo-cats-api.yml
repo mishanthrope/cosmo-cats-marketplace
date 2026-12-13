@@ -7,10 +7,23 @@ info:
     Every problem type lives under `https://cosmo-cats.market/errors/`. Besides the ones listed per
     operation, any endpoint may answer `405` (`method-not-allowed`), `415` (`unsupported-media-type`)
     and, for an unknown path, `404` (`not-found`).
-  version: 1.1.0
+
+    **Authentication.** Every operation needs one of two credentials:
+    a Bearer JWT access token issued by the OAuth 2.0 authorization server (Keycloak realm
+    `cosmo-cats`, audience `cosmo-cats-api`), or an API key in the `X-API-KEY` header for machine
+    clients. Without a valid credential the API answers `401` (`unauthorized`); an `X-API-KEY`
+    header with a wrong value is rejected even when a valid token is also sent. Paths outside
+    `/api/` are not part of the API: authenticated callers get `403` (`forbidden`) there. If the
+    token's signing keys cannot be fetched from the authorization server, the answer is `503`
+    (`authentication-unavailable`).
+  version: 1.2.0
 servers:
   - url: http://localhost:8080
     description: Local development
+
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
 
 tags:
   - name: Products
@@ -35,6 +48,10 @@ paths:
                 $ref: '#/components/schemas/ProductPage'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
     post:
       tags: [Products]
       operationId: createProduct
@@ -60,6 +77,10 @@ paths:
                 $ref: '#/components/schemas/Product'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '409':
           $ref: '#/components/responses/Conflict'
 
@@ -79,6 +100,10 @@ paths:
                 $ref: '#/components/schemas/Product'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/NotFound'
     put:
@@ -101,6 +126,10 @@ paths:
                 $ref: '#/components/schemas/Product'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -115,10 +144,28 @@ paths:
           description: Product deleted
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthenticationUnavailable'
         '404':
           $ref: '#/components/responses/NotFound'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from the OAuth 2.0 authorization server, e.g. with the client-credentials grant:
+        `POST http://localhost:8180/realms/cosmo-cats/protocol/openid-connect/token`.
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+      description: API key for machine clients; configured on the server with the `API_KEY` variable.
+
   parameters:
     ProductId:
       name: id
@@ -298,6 +345,42 @@ components:
           example: must be greater than 0
 
   responses:
+    Unauthorized:
+      description: |
+        No valid credential (`https://cosmo-cats.market/errors/unauthorized`): neither a bearer token
+        nor an `X-API-KEY` header was sent, the token is invalid or expired, or the API key is wrong.
+        The response names the expected scheme in `WWW-Authenticate`. Neither the token nor the key
+        is ever repeated in the response.
+      headers:
+        WWW-Authenticate:
+          description: '`Bearer`, or `Bearer error="invalid_token"` for a rejected token.'
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/unauthorized
+            title: Authentication required
+            status: 401
+            detail: Send a bearer access token in the Authorization header or a valid API key in the X-API-KEY header.
+            instance: /api/products
+    AuthenticationUnavailable:
+      description: |
+        A bearer token was sent but cannot be checked because the authorization server's signing keys
+        cannot be fetched (`https://cosmo-cats.market/errors/authentication-unavailable`). Retry later,
+        or use the API key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/authentication-unavailable
+            title: Authentication service unavailable
+            status: 503
+            detail: The access token cannot be checked right now. Please try again later.
+            instance: /api/products
     BadRequest:
       description: |
         Invalid request. Problem types:

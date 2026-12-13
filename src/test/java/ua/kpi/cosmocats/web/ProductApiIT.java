@@ -2,6 +2,7 @@ package ua.kpi.cosmocats.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +19,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -26,10 +28,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import ua.kpi.cosmocats.TestcontainersConfiguration;
+import ua.kpi.cosmocats.web.security.ApiKeyAuthenticationFilter;
 
 /**
- * Full integration test: HTTP request -> controller -> service (real transactions) -> JPA -> PostgreSQL.
+ * Full integration test: HTTP request -> security filter chain -> controller -> service (real
+ * transactions) -> JPA -> PostgreSQL. Requests authenticate with the configured API key (through the
+ * real filter); one test uses a mock JWT instead, one sends no credentials at all.
  * Not @Transactional, so every request commits like in production; products added by a test are
  * removed before the next one, and seeded products are only read.
  */
@@ -51,6 +57,9 @@ class ProductApiIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Value("${cosmo-cats.security.api-key}")
+    private String apiKey;
+
     @BeforeEach
     void removeProductsCreatedByTests() {
         jdbcTemplate.update("DELETE FROM products WHERE id > ?", LAST_SEEDED_ID);
@@ -66,14 +75,19 @@ class ProductApiIT {
         return body;
     }
 
+    /** Every request goes through the real security chain, authenticated with the configured API key. */
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.header(ApiKeyAuthenticationFilter.HEADER, apiKey));
+    }
+
     private ResultActions postJson(Object body) throws Exception {
-        return mockMvc.perform(post(PRODUCTS)
+        return perform(post(PRODUCTS)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions putJson(String path, Object body) throws Exception {
-        return mockMvc.perform(put(path)
+        return perform(put(path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body)));
     }
@@ -90,7 +104,7 @@ class ProductApiIT {
 
     @Test
     void getProducts_returnsSeededProductsPagedByTheDatabase() throws Exception {
-        mockMvc.perform(get(PRODUCTS).param("page", "1").param("size", "2"))
+        perform(get(PRODUCTS).param("page", "1").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", contains(3, 4)))
                 .andExpect(jsonPath("$.content[*].name", contains("Laser Comet Pointer", "Star-dust Tuna Snacks")))
@@ -101,7 +115,7 @@ class ProductApiIT {
 
     @Test
     void getProductById_returnsSeededProduct() throws Exception {
-        mockMvc.perform(get(PRODUCTS + "/2"))
+        perform(get(PRODUCTS + "/2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.name").value("Nebula Catnip"))
@@ -112,7 +126,7 @@ class ProductApiIT {
 
     @Test
     void getProductById_returns404ForUnknownId() throws Exception {
-        mockMvc.perform(get(PRODUCTS + "/999"))
+        perform(get(PRODUCTS + "/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.type").value(ERRORS + "not-found"));
     }
@@ -130,12 +144,12 @@ class ProductApiIT {
 
         assertThat(id).as("ids continue after the seeded ones").isGreaterThan(LAST_SEEDED_ID);
         assertThat(response.getHeader("Location")).endsWith(PRODUCTS + "/" + id);
-        mockMvc.perform(get(PRODUCTS + "/" + id))
+        perform(get(PRODUCTS + "/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Comet Feather Wand"))
                 .andExpect(jsonPath("$.price").value(12.50))
                 .andExpect(jsonPath("$.categoryId").value(1));
-        mockMvc.perform(get(PRODUCTS))
+        perform(get(PRODUCTS))
                 .andExpect(jsonPath("$.totalElements").value(6));
     }
 
@@ -150,7 +164,7 @@ class ProductApiIT {
                 .andExpect(jsonPath("$.detail").value("A product with this name already exists in category 2."))
                 .andExpect(jsonPath("$.instance").value(PRODUCTS));
 
-        mockMvc.perform(get(PRODUCTS)).andExpect(jsonPath("$.totalElements").value(5));
+        perform(get(PRODUCTS)).andExpect(jsonPath("$.totalElements").value(5));
     }
 
     @Test
@@ -172,7 +186,7 @@ class ProductApiIT {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.name").value("Meteor Mouse Deluxe"));
 
-        mockMvc.perform(get(PRODUCTS + "/" + id))
+        perform(get(PRODUCTS + "/" + id))
                 .andExpect(jsonPath("$.name").value("Meteor Mouse Deluxe"))
                 .andExpect(jsonPath("$.price").value(15.00))
                 .andExpect(jsonPath("$.categoryId").value(3));
@@ -187,7 +201,7 @@ class ProductApiIT {
                 .andExpect(jsonPath("$.type").value(ERRORS + "conflict"))
                 .andExpect(jsonPath("$.instance").value(PRODUCTS + "/" + id));
 
-        mockMvc.perform(get(PRODUCTS + "/" + id))
+        perform(get(PRODUCTS + "/" + id))
                 .andExpect(jsonPath("$.name").value("Meteor Mouse"));
     }
 
@@ -204,9 +218,39 @@ class ProductApiIT {
     void deleteProduct_removesProductFromDatabase() throws Exception {
         long id = createProduct("Meteor Mouse", 1);
 
-        mockMvc.perform(delete(PRODUCTS + "/" + id)).andExpect(status().isNoContent());
+        perform(delete(PRODUCTS + "/" + id)).andExpect(status().isNoContent());
 
-        mockMvc.perform(get(PRODUCTS + "/" + id)).andExpect(status().isNotFound());
-        mockMvc.perform(delete(PRODUCTS + "/" + id)).andExpect(status().isNotFound());
+        perform(get(PRODUCTS + "/" + id)).andExpect(status().isNotFound());
+        perform(delete(PRODUCTS + "/" + id)).andExpect(status().isNotFound());
+    }
+
+    // ---- security ----
+
+    @Test
+    void requestWithoutCredentials_returns401AndDoesNotTouchTheDatabase() throws Exception {
+        mockMvc.perform(post(PRODUCTS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("Sneaky Toy", "1.00", 1))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ERRORS + "unauthorized"))
+                .andExpect(jsonPath("$.instance").value(PRODUCTS));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM products", Long.class)).isEqualTo(5);
+    }
+
+    @Test
+    void requestWithJwt_createsAndReadsProduct() throws Exception {
+        String json = mockMvc.perform(post(PRODUCTS)
+                        .with(jwt().jwt(token -> token.subject("cosmo-cat-42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body("Orbit Yarn Ball", "3.20", 1))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(json).get("id").asLong();
+
+        mockMvc.perform(get(PRODUCTS + "/" + id).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Orbit Yarn Ball"));
     }
 }

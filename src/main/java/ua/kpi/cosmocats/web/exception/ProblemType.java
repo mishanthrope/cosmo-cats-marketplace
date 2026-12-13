@@ -13,6 +13,9 @@ public enum ProblemType {
     CONFLICT("conflict", "Resource conflict"),
     METHOD_NOT_ALLOWED("method-not-allowed", "Method not allowed"),
     UNSUPPORTED_MEDIA_TYPE("unsupported-media-type", "Unsupported media type"),
+    UNAUTHORIZED("unauthorized", "Authentication required"),
+    FORBIDDEN("forbidden", "Access denied"),
+    AUTHENTICATION_UNAVAILABLE("authentication-unavailable", "Authentication service unavailable"),
     INTERNAL("internal", "Internal server error");
 
     private static final String BASE_URI = "https://cosmo-cats.market/errors/";
