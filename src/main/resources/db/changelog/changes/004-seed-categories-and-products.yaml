@@ -1,0 +1,76 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-seed-categories-and-products
+      author: mishanthrope
+      comment: Mock data from labs 1-2. Product ids come from product_id_seq (1..5), so new products continue at 6.
+      changes:
+        - insert:
+            tableName: categories
+            columns:
+              - column: { name: id, valueNumeric: 1 }
+              - column: { name: name, value: "Anti-gravity toys" }
+              - column: { name: description, value: "Toys that keep cats busy in zero-g." }
+        - insert:
+            tableName: categories
+            columns:
+              - column: { name: id, valueNumeric: 2 }
+              - column: { name: name, value: "Star-dust snacks" }
+              - column: { name: description, value: "Treats and catnip from across the galaxy." }
+        - insert:
+            tableName: categories
+            columns:
+              - column: { name: id, valueNumeric: 3 }
+              - column: { name: name, value: "Orbital furniture" }
+              - column: { name: description, value: "Scratching posts and beds for life in orbit." }
+        - insert:
+            tableName: products
+            columns:
+              - column: { name: id, valueComputed: "nextval('product_id_seq')" }
+              - column: { name: name, value: "Anti-gravity Yarn Ball" }
+              - column: { name: description, value: "A yarn ball that floats in zero-g and never rolls under the sofa." }
+              - column: { name: price, valueNumeric: 19.99 }
+              - column: { name: stock_quantity, valueNumeric: 120 }
+              - column: { name: category_id, valueNumeric: 1 }
+        - insert:
+            tableName: products
+            columns:
+              - column: { name: id, valueComputed: "nextval('product_id_seq')" }
+              - column: { name: name, value: "Nebula Catnip" }
+              - column: { name: description, value: "Catnip grown in the Orion Nebula greenhouses." }
+              - column: { name: price, valueNumeric: 7.50 }
+              - column: { name: stock_quantity, valueNumeric: 500 }
+              - column: { name: category_id, valueNumeric: 2 }
+        - insert:
+            tableName: products
+            columns:
+              - column: { name: id, valueComputed: "nextval('product_id_seq')" }
+              - column: { name: name, value: "Laser Comet Pointer" }
+              - column: { name: description, value: "A pointer that draws comet trails across the ship's hull." }
+              - column: { name: price, valueNumeric: 34.00 }
+              - column: { name: stock_quantity, valueNumeric: 45 }
+              - column: { name: category_id, valueNumeric: 1 }
+        - insert:
+            tableName: products
+            columns:
+              - column: { name: id, valueComputed: "nextval('product_id_seq')" }
+              - column: { name: name, value: "Star-dust Tuna Snacks" }
+              - column: { name: description, value: "Freeze-dried tuna sprinkled with edible star dust." }
+              - column: { name: price, valueNumeric: 4.25 }
+              - column: { name: stock_quantity, valueNumeric: 1000 }
+              - column: { name: category_id, valueNumeric: 2 }
+        - insert:
+            tableName: products
+            columns:
+              - column: { name: id, valueComputed: "nextval('product_id_seq')" }
+              - column: { name: name, value: "Orbital Scratching Post" }
+              - column: { name: description, value: "A scratching post that orbits its owner in low gravity." }
+              - column: { name: price, valueNumeric: 89.90 }
+              - column: { name: stock_quantity, valueNumeric: 12 }
+              - column: { name: category_id, valueNumeric: 3 }
+      rollback:
+        - delete:
+            tableName: products
+        - delete:
+            tableName: categories
+        - sql:
+            sql: SELECT setval('product_id_seq', 1, false)

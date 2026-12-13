@@ -3,11 +3,11 @@ info:
   title: Cosmo Cats Intergalactic Marketplace API
   description: |
     Backend API of the Cosmo Cats intergalactic marketplace.
-    Lab 1 covers CRUD operations on products. Errors follow RFC 9457 (Problem Details for HTTP APIs).
+    CRUD operations on products, stored in PostgreSQL. Errors follow RFC 9457 (Problem Details for HTTP APIs).
     Every problem type lives under `https://cosmo-cats.market/errors/`. Besides the ones listed per
     operation, any endpoint may answer `405` (`method-not-allowed`), `415` (`unsupported-media-type`)
     and, for an unknown path, `404` (`not-found`).
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: http://localhost:8080
     description: Local development
@@ -60,6 +60,8 @@ paths:
                 $ref: '#/components/schemas/Product'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/products/{id}:
     parameters:
@@ -101,6 +103,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     delete:
       tags: [Products]
       operationId: deleteProduct
@@ -156,7 +160,9 @@ components:
       properties:
         name:
           type: string
-          description: Product name. Must not be blank; surrounding whitespace is trimmed.
+          description: |
+            Product name. Must not be blank; surrounding whitespace is trimmed. Unique within the
+            category: a duplicate is rejected with 409.
           minLength: 2
           maxLength: 100
           example: Anti-gravity Yarn Ball
@@ -323,3 +329,17 @@ components:
             status: 404
             detail: Product with id 42 not found.
             instance: /api/products/42
+    Conflict:
+      description: |
+        The category already has a product with this name (`https://cosmo-cats.market/errors/conflict`).
+        Product names are unique within a category.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/conflict
+            title: Resource conflict
+            status: 409
+            detail: A product with this name already exists in category 2.
+            instance: /api/products

@@ -1,8 +1,8 @@
 package ua.kpi.cosmocats.service.impl;
 
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import ua.kpi.cosmocats.domain.Product;
 import ua.kpi.cosmocats.domain.repository.CategoryRepository;
 import ua.kpi.cosmocats.domain.repository.ProductRepository;
@@ -11,7 +11,11 @@ import ua.kpi.cosmocats.service.ProductService;
 import ua.kpi.cosmocats.service.exception.ProductNotFoundException;
 import ua.kpi.cosmocats.service.exception.UnknownCategoryException;
 
+/**
+ * Reads run in read-only transactions (class default); every write method opens a read-write one.
+ */
 @Service
+@Transactional(readOnly = true)
 public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
@@ -24,14 +28,8 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public PageResult<Product> getProducts(int page, int size) {
-        List<Product> sorted = productRepository.findAll().stream()
-                .sorted(Comparator.comparing(Product::id))
-                .toList();
-        List<Product> content = sorted.stream()
-                .skip((long) page * size)
-                .limit(size)
-                .toList();
-        return new PageResult<>(content, page, size, sorted.size());
+        List<Product> content = productRepository.findPage(page, size);
+        return new PageResult<>(content, page, size, productRepository.count());
     }
 
     @Override
@@ -41,12 +39,14 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public Product createProduct(Product product) {
         requireExistingCategory(product.categoryId());
         return productRepository.save(product.withId(null));
     }
 
     @Override
+    @Transactional
     public Product updateProduct(Long id, Product product) {
         requireExistingProduct(id);
         requireExistingCategory(product.categoryId());
@@ -54,6 +54,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public void deleteProduct(Long id) {
         requireExistingProduct(id);
         productRepository.deleteById(id);
